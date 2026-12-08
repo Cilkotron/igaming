@@ -4,7 +4,7 @@
     "private": true,
     "description": "Wallet & ledger service for an iGaming-style platform (practice project)",
     "engines": {
-        "node": ">=20"
+        "node": ">=22.12"
     },
     "scripts": {
         "dev": "tsx watch src/server.ts",
@@ -39,5 +39,6 @@
         "typescript": "^5.7.2",
         "typescript-eslint": "^8.18.1",
         "vitest": "^5.1.2"
-    }
+    },
+    "type": "module"
 }
