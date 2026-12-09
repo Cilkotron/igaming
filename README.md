@@ -8,18 +8,32 @@ in a technical interview.
 
 ## Stack
 
--   Node.js 20+, TypeScript (strict), Express
--   PostgreSQL via raw `pg` (`Pool`) — **no ORM**
--   Migrations: `node-pg-migrate` (TypeScript migrations)
--   Validation: zod · Logging: pino · Tests: Vitest + supertest
--   Local dev: docker-compose Postgres · CI: GitHub Actions
+- Node.js 22+, TypeScript (strict), Express
+- PostgreSQL via raw `pg` (`Pool`) — **no ORM**
+- Migrations: `node-pg-migrate` (TypeScript migrations)
+- Validation: zod · Logging: pino · Tests: Vitest + supertest
+- Local dev: docker-compose Postgres · CI: GitHub Actions
 
 ## Status
 
 This README grows phase by phase. Currently implemented:
 
--   **Phase 1** — repo scaffold, docker-compose, CI, schema migrations,
-    append-only ledger trigger, test harness.
+- **Phase 1** — repo scaffold, docker-compose, CI, schema migrations,
+  append-only ledger trigger, test harness.
+- **Phase 2** — wallet creation (`POST /wallets`, idempotent per player),
+  balance read, cursor-paginated transaction history, repository layer
+  (`repositories/`), domain errors mapped to HTTP statuses.
+
+## API
+
+| Method | Path                                           | Description                                                                              |
+| ------ | ---------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `POST` | `/wallets`                                     | Create wallet `{ "player_id": "..." }`. Idempotent: repeat calls return the same wallet. |
+| `GET`  | `/wallets/:playerId`                           | Current balance. `404` if no wallet.                                                     |
+| `GET`  | `/wallets/:playerId/transactions?cursor&limit` | Transaction history, newest first, cursor-paginated.                                     |
+
+Amounts are integer cents serialized as **strings** in JSON (bigint has no
+JSON representation; strings stay exact beyond `Number.MAX_SAFE_INTEGER`).
 
 ## Running locally
 
@@ -46,11 +60,11 @@ HTTP ──> routes/ ──> services/ ──> repositories/ ──> PostgreSQL 
          zod          tx logic       plain SQL
 ```
 
--   `routes/` — HTTP only: parse, validate (zod), delegate, map errors.
--   `services/` — business logic and transaction orchestration.
--   `repositories/` — SQL only, no business rules.
--   Every multi-write operation happens in **one DB transaction** via
-    `withTransaction` (`src/db.ts`).
+- `routes/` — HTTP only: parse, validate (zod), delegate, map errors.
+- `services/` — business logic and transaction orchestration.
+- `repositories/` — SQL only, no business rules.
+- Every multi-write operation happens in **one DB transaction** via
+  `withTransaction` (`src/db.ts`).
 
 ## Data model
 
@@ -107,13 +121,13 @@ precision loss.
 
 Idempotency is enforced by the **database, not the application**:
 
--   **Deposits** — `UNIQUE (provider, provider_tx_id)` +
-    `INSERT ... ON CONFLICT DO NOTHING`. A duplicated webhook produces no
-    second ledger entry. Application-level "check if exists, then insert"
-    is a race condition waiting to happen; the constraint cannot be raced.
--   **Withdrawals** — `UNIQUE (wallet_id, idempotency_key)` plus a stored
-    `request_hash`. Same key + same payload returns the original result;
-    same key + different payload is a `409` conflict.
+- **Deposits** — `UNIQUE (provider, provider_tx_id)` +
+  `INSERT ... ON CONFLICT DO NOTHING`. A duplicated webhook produces no
+  second ledger entry. Application-level "check if exists, then insert"
+  is a race condition waiting to happen; the constraint cannot be raced.
+- **Withdrawals** — `UNIQUE (wallet_id, idempotency_key)` plus a stored
+  `request_hash`. Same key + same payload returns the original result;
+  same key + different payload is a `409` conflict.
 
 Because retries are always safe, deadlock/serialization retries
 (`40P01`/`40001`) are bounded and simple.
@@ -149,9 +163,9 @@ money rules, and how to write migrations and tests.
 
 ## Known limitations
 
--   No authentication/authorization — `player_id` comes in the request
-    (out of scope by design).
--   Single currency (EUR), single wallet per player.
--   Amounts above `Number.MAX_SAFE_INTEGER` cannot round-trip through JSON
-    as numbers; the API emits strings.
--   Optimistic-locking withdrawal variant not implemented.
+- No authentication/authorization — `player_id` comes in the request
+  (out of scope by design).
+- Single currency (EUR), single wallet per player.
+- Amounts above `Number.MAX_SAFE_INTEGER` cannot round-trip through JSON
+  as numbers; the API emits strings.
+- Optimistic-locking withdrawal variant not implemented.

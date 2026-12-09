@@ -9,12 +9,12 @@ matter more than cleverness.
 
 ## Stack (fixed — do not substitute)
 
--   Node.js 20+, TypeScript **strict**, Express 4
--   PostgreSQL via raw `pg` (`Pool`) and plain SQL. **No ORM.** Explicit
-    transactions and `SELECT ... FOR UPDATE` must stay visible in the code.
--   Migrations: `node-pg-migrate`, TypeScript migration files in `migrations/`
--   Validation: zod. Logging: pino. Tests: Vitest + supertest
--   Tests run against a **real Postgres** — never mock the DB.
+- Node.js 24+, TypeScript **strict**, Express 4
+- PostgreSQL via raw `pg` (`Pool`) and plain SQL. **No ORM.** Explicit
+  transactions and `SELECT ... FOR UPDATE` must stay visible in the code.
+- Migrations: `node-pg-migrate`, TypeScript migration files in `migrations/`
+- Validation: zod. Logging: pino. Tests: Vitest + supertest
+- Tests run against a **real Postgres** — never mock the DB.
 
 ## Module boundaries
 
@@ -33,28 +33,28 @@ Services may compose multiple repository calls **inside one DB transaction**
 
 ## Money rules
 
--   Amounts are **integer cents**. `BIGINT` in the DB, `bigint` in TypeScript.
--   **No floats for money, ever.** No `number` for amounts. JSON responses
-    serialize amounts as **strings** (JSON has no bigint; strings avoid
-    precision loss for values beyond `Number.MAX_SAFE_INTEGER`).
--   Currency is always `EUR`.
--   `wallets.balance_cents` is a **cached projection**. `ledger_entries` is the
-    source of truth. Invariant: `balance_cents == SUM(ledger_entries.amount_cents)`
-    for every wallet, maintained by writing both in the same transaction.
--   `ledger_entries` is **append-only** (DB trigger rejects UPDATE/DELETE).
-    Corrections are new compensating entries, never edits.
+- Amounts are **integer cents**. `BIGINT` in the DB, `bigint` in TypeScript.
+- **No floats for money, ever.** No `number` for amounts. JSON responses
+  serialize amounts as **strings** (JSON has no bigint; strings avoid
+  precision loss for values beyond `Number.MAX_SAFE_INTEGER`).
+- Currency is always `EUR`.
+- `wallets.balance_cents` is a **cached projection**. `ledger_entries` is the
+  source of truth. Invariant: `balance_cents == SUM(ledger_entries.amount_cents)`
+  for every wallet, maintained by writing both in the same transaction.
+- `ledger_entries` is **append-only** (DB trigger rejects UPDATE/DELETE).
+  Corrections are new compensating entries, never edits.
 
 ## Transaction rules
 
--   **Never make HTTP/external calls while holding a DB transaction or row
-    lock.** Transactions must be short: lock, read, write, commit.
--   Balance checks must happen **after** acquiring the row lock
-    (`SELECT ... FOR UPDATE`) or inside an atomic conditional `UPDATE`.
-    No read-then-write balance checks outside those.
--   Idempotency is enforced by **UNIQUE constraints + `ON CONFLICT`**, never by
-    application-level check-then-insert.
--   Handle `40P01` (deadlock) and `40001` (serialization failure) with bounded
-    retry + backoff — safe because operations are idempotent.
+- **Never make HTTP/external calls while holding a DB transaction or row
+  lock.** Transactions must be short: lock, read, write, commit.
+- Balance checks must happen **after** acquiring the row lock
+  (`SELECT ... FOR UPDATE`) or inside an atomic conditional `UPDATE`.
+  No read-then-write balance checks outside those.
+- Idempotency is enforced by **UNIQUE constraints + `ON CONFLICT`**, never by
+  application-level check-then-insert.
+- Handle `40P01` (deadlock) and `40001` (serialization failure) with bounded
+  retry + backoff — safe because operations are idempotent.
 
 ## Running things
 
@@ -81,10 +81,10 @@ the service container; locally it is the docker-compose database.
 
 ## Writing tests
 
--   **Write tests from the spec and edge cases, not from the implementation.**
-    Ask "what must be true?" before "what does the code do?".
--   Use `tests/helpers/db.ts`: `resetDb()` truncates state (TRUNCATE bypasses
-    the append-only row trigger — UPDATE/DELETE are what it blocks).
--   Concurrency tests must be deterministic: use `Promise.all` on real parallel
-    requests, and assert final state, not timing.
--   Money assertions use `bigint` literals (`10000n`), never floats.
+- **Write tests from the spec and edge cases, not from the implementation.**
+  Ask "what must be true?" before "what does the code do?".
+- Use `tests/helpers/db.ts`: `resetDb()` truncates state (TRUNCATE bypasses
+  the append-only row trigger — UPDATE/DELETE are what it blocks).
+- Concurrency tests must be deterministic: use `Promise.all` on real parallel
+  requests, and assert final state, not timing.
+- Money assertions use `bigint` literals (`10000n`), never floats.

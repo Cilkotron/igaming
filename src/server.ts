@@ -1,10 +1,10 @@
-import { loadConfig } from './config';
-import { createPool } from './db';
-import { createApp, logger } from './app';
+import { loadConfig } from './config.js';
+import { createPool } from './db.js';
+import { createApp, logger } from './app.js';
 
 const config = loadConfig();
 const pool = createPool(config.databaseUrl);
-const app = createApp();
+const app = createApp({ pool });
 
 const server = app.listen(config.port, () => {
     logger.info({ port: config.port }, 'wallet-ledger service listening');

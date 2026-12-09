@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import request from 'supertest';
-import { createApp } from '../src/app';
-import { getTestPool, resetDb, closeTestPool } from './helpers/db';
+import { createApp } from '../src/app.js';
+import { getTestPool, resetDb } from './helpers/db.js';
 
 describe('test harness', () => {
     it('connects to Postgres and sees the migrated schema', async () => {
@@ -12,7 +12,7 @@ describe('test harness', () => {
          AND table_name IN ('wallets', 'transactions', 'ledger_entries')
        ORDER BY table_name`,
         );
-        expect(rows.map((r) => r.table_name)).toEqual([
+        expect(rows.map((r: { table_name: string }) => r.table_name)).toEqual([
             'ledger_entries',
             'transactions',
             'wallets',
@@ -26,8 +26,9 @@ describe('test harness', () => {
         // so seed a minimal wallet -> transaction -> ledger entry chain first.
         await pool.query(`INSERT INTO wallets (player_id) VALUES ('p-append-only') RETURNING id`);
         const { rows } = await pool.query<{ id: string }>(
-            `INSERT INTO transactions (wallet_id, type, amount_cents, status)
-       SELECT id, 'deposit', 100, 'completed' FROM wallets WHERE player_id = 'p-append-only'
+            `INSERT INTO transactions (wallet_id, type, amount_cents, status, provider, provider_tx_id)
+       SELECT id, 'deposit', 100, 'succeeded', 'mock-provider', 'smoke-tx-1'
+       FROM wallets WHERE player_id = 'p-append-only'
        RETURNING id`,
         );
         const txId = rows[0]!.id;
@@ -44,7 +45,7 @@ describe('test harness', () => {
     });
 
     it('serves /health', async () => {
-        const res = await request(createApp()).get('/health');
+        const res = await request(createApp({ pool: getTestPool() })).get('/health');
         expect(res.status).toBe(200);
         expect(res.body).toEqual({ status: 'ok' });
     });
